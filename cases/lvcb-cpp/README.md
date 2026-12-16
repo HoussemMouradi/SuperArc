@@ -115,3 +115,24 @@ python3 tools/verify.py runs/inspect/2D
 ```
 
 The verifier reconstructs the scores and checks the stored matched rows, timestamps, positive cell Jacobians, integration volume, gas mask, peak temperature and terminal power in each field frame.
+
+## Volume workflow
+
+```sh
+./run-3d.sh runs/volume staged
+python3 tools/verify.py runs/volume/3D
+python3 tools/plot.py runs/volume/3D
+python3 tools/render.py 3 runs/volume/3D runs/volume/3D/volume.mp4
+```
+
+The force discretization is a numerical modeling choice. The three tested profiles share the same circuit, source terms, geometry, materials and 0–0.25 ms opening with 60% cell force. This short first stage lets runs branch from the same state. The time-dependent blends are explicitly specified in the shell script. The simulator has no access to benchmark waveforms. These sensitivity runs use the benchmark to choose a discretization, which limits extrapolation to a different breaker.
+
+| Profile | Direct cell fraction after 0.25 ms | Restart boundaries in ms |
+| --- | --- | --- |
+| baseline | 0.60 throughout | 0.25, 1, 2, 5 |
+| direct | 0.90 throughout | 0.25, 1, 2, 5 |
+| staged | 0.90 to 0.60 ms, fully projected to 1.20 ms, then 0.60 | 0.25, 0.60, 1.20, 2, 5 |
+
+The corresponding projected fraction is one minus the direct fraction. A projected force distributes the load to free velocity nodes and diverts the constrained portion to the wall. It can materially change when the arc leaves the moving arm. A held electric field is also a numerical approximation. Record the command line, frame spacing, compiler and hardware when comparing repeats.
+
+The volume workflow saves 96 unique frames. The 50, 100 and 200 µs intervals match the reference sampling. The extra digits in the 0.6 ms boundary preserve the floating-point timestamp of the original branch checkpoint.
