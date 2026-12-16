@@ -98,3 +98,20 @@ The [selected planar run](results/2D/metrics.json) has 3.091% current error and 
 ![Planar terminal and event comparison](results/2D/comparison.png)
 
 The selected closure uses 6 mm effective gas thickness, 29% open area, 0.7 mm thermal mixing length and projected nodal forcing. The opening and length were varied using this benchmark. An earlier 32% opening with a 1 mm length gave 3.349% and 3.578% errors. Both pass the terminal limits. The selected case reaches sustained interruption at 4.8 ms. Its lower-runner transfer at 1.3 ms and the first nine-plate crossing at 2.1 ms are late. The 10 ms peak is 1,623 K versus the estimated 1,099 K reference. Local field accuracy remains unverified.
+
+[Watch or download the 2D movie](results/2D/planar.mp4) · [Download field archives from the results branch](https://github.com/HoussemMouradi/SuperArc/tree/standalone-results/2D) · [VTK verification](results/2D/field-check.json)
+
+The 2D solver took 252.4 seconds over the two stages on the shared machine, with other simulations running. There were 33,758 requests for spatial updates including stage initialization. The code skipped 13,320 identical operators. It performed 1,011 electric factorizations and six magnetic factorizations. Electric and magnetic timings include factor time. Pressure correction took 72.1 seconds.
+
+## Downloading a saved run
+
+The [results branch](https://github.com/HoussemMouradi/SuperArc/tree/standalone-results) keeps bulky fields separate from the source. Each numbered ZIP is an independent archive. Extract every numbered file for a dimension into the same directory. The first holds general files and restart states. The remainder hold the VTK time series. The checkpoints folder is for intermediate recovery only.
+
+```sh
+git clone --depth 1 --single-branch -b standalone-results https://github.com/HoussemMouradi/SuperArc.git runs/download
+(cd runs/download && sha256sum -c SHA256SUMS)
+for file in runs/download/2D/*.zip; do unzip -q "$file" -d runs/inspect; done
+python3 tools/verify.py runs/inspect/2D
+```
+
+The verifier reconstructs the scores and checks the stored matched rows, timestamps, positive cell Jacobians, integration volume, gas mask, peak temperature and terminal power in each field frame.
