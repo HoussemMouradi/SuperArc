@@ -1,0 +1,81 @@
+{
+  "source_mph_sha256": "26f1a34e53df8d50309c8ab6514d4ff781824eac911fd2b4e195767935358fd5",
+  "rho": {
+    "unit": "kg/m^3",
+    "points": 48,
+    "temperature_range_K": [
+      250.0,
+      23600.0
+    ],
+    "interpolation": "piecewisecubic",
+    "extrapolation": "linear",
+    "group": "def",
+    "function_tag": "int1"
+  },
+  "cp": {
+    "unit": "J/kg/K",
+    "points": 47,
+    "temperature_range_K": [
+      250.0,
+      23600.0
+    ],
+    "interpolation": "piecewisecubic",
+    "extrapolation": "linear",
+    "group": "def",
+    "function_tag": "int2"
+  },
+  "mu": {
+    "unit": "Pa*s",
+    "points": 49,
+    "temperature_range_K": [
+      250.0,
+      24000.0
+    ],
+    "interpolation": "piecewisecubic",
+    "extrapolation": "linear",
+    "group": "def",
+    "function_tag": "int3"
+  },
+  "k": {
+    "unit": "W/m/K",
+    "points": 49,
+    "temperature_range_K": [
+      250.0,
+      24000.0
+    ],
+    "interpolation": "piecewisecubic",
+    "extrapolation": "linear",
+    "group": "def",
+    "function_tag": "int4"
+  },
+  "sigma": {
+    "unit": "S/m",
+    "points": 48,
+    "temperature_range_K": [
+      250.0,
+      23700.0
+    ],
+    "interpolation": "piecewisecubic",
+    "extrapolation": "linear",
+    "group": "def",
+    "function_tag": "int5"
+  },
+  "Qrad": {
+    "unit": "W/m^3",
+    "points": 43,
+    "temperature_range_K": [
+      0.0,
+      28987.0
+    ],
+    "interpolation": "piecewisecubic",
+    "extrapolation": "linear",
+    "group": "RadiationHeatTransfer",
+    "function_tag": "int1"
+  },
+  "profile": "comsol64",
+  "temperature_valid_max_K": 28987.0,
+  "interpolation_used": "PCHIP sampled at <=10 K plus original knots; linear native lookup",
+  "extrapolation_used": "linear endpoint PCHIP tangent beyond each source table",
+  "radiation_conversion": "nec=Qrad/(4*pi); Qrad in W/m3",
+  "air_sha256": "f6a301f15e61abd3044eda8c79fa2d0cca8a4ed5b1acf1665308a4ffe0559386"
+}
