@@ -1,0 +1,45 @@
+{
+  "dimension": 3,
+  "samples": 96,
+  "target_pct": 3.0,
+  "accepted_steps": 38298,
+  "current_A": {
+    "nrmse_pct": 1.1107472575231785,
+    "rms": 15.159204697971504,
+    "normalizer": 1364.775343382306,
+    "max_abs_error": 39.74083982630387,
+    "time_max_abs_s": 0.0043
+  },
+  "voltage_V": {
+    "nrmse_pct": 2.2793189849018054,
+    "rms": 7.091434866859902,
+    "normalizer": 311.12077396071027,
+    "max_abs_error": 27.476104232329114,
+    "time_max_abs_s": 0.0047
+  },
+  "waveform_pass": true,
+  "events": {
+    "first_transfer_95_s": 0.00075,
+    "first_all_plates_90_s": 0.00125,
+    "sustained_below_0.1_A_s": 0.005,
+    "peak_at_10ms_K": 2080.3335071209,
+    "estimated_reference_at_10ms_K": 1099.3576139034158,
+    "weakest_plate_at_1.45ms_A": 984.4671983525978,
+    "current_at_1.45ms_A": 1080.627488375029
+  },
+  "maximum_absolute": {
+    "mass_error_rel": 1.881694248291679e-14,
+    "heat_error_J": 4.787422662278317e-13,
+    "momentum_error_N_s": 1.998089944333841e-17,
+    "current_error_rel": 1.200840215172452e-09,
+    "power_error_rel": 1.037631054361023e-09,
+    "kvl_V": 1.599330248483158e-08,
+    "CFL": 0.2502148731673824,
+    "delta_K": 299.3452131641461,
+    "pressure_residual_rel": 9.999795488015013e-09,
+    "field_age_s": 2.999999999999531e-07
+  },
+  "max_mass_drift_rel": 4.340972026284362e-14,
+  "min_pressure_Pa": 89040.03057534348,
+  "peak_K": 26339.3452805478
+}

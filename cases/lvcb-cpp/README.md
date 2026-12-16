@@ -142,3 +142,35 @@ The volume workflow saves 96 unique frames. The 50, 100 and 200 µs intervals ma
 The development run used GCC 14.2.0 on a Xeon Platinum 8573C. Standard runs compile the working tree. To use the exact historical source at each stage from a full Git clone, run `REPLAY=1 ./run-3d.sh runs/replay staged`. The script extracts only the Makefile and source under the output directory. It leaves the checkout unchanged.
 
 The 0.25 ms checkpoint came from f2d3e40. Then 16c17bf added pressure and factor-address caching. The last build, 9ba799a, exposed the lateral heat exchange option in 2D. That build was used after 5 ms for the baseline and staged profiles, and after 2 ms for the direct profile. Even algebraically equivalent code can change floating-point rounding and the step controller. A repeat of the opening using the last build took 4,946 steps instead of 4,945. The maximum difference at the six saved times was 0.00118 V. The archived VTK series and traces retain the actual results used for scoring.
+
+## Volume results
+
+The selected 3D run uses the staged force blend. It had the lowest normalized RMS error in each waveform among the three complete profiles. The direct profile also met both 3% thresholds. The original baseline missed the voltage limit. See [matched samples](results/3D/matched.csv), [metrics](results/3D/metrics.json), [printable plots](results/3D/comparison.pdf) and [the field checks](results/3D/field-check.json).
+
+| 3D profile | Current NRMSE | Voltage NRMSE | Transfer | Splitting | Interruption | Peak at 10 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Baseline](results/sensitivity/baseline/metrics.json) | 2.113% | 3.367% | 0.60 ms | 1.10 ms | 5.00 ms | 2,264 K |
+| [Direct](results/sensitivity/direct/metrics.json) | 1.489% | 2.671% | 0.70 ms | 1.10 ms | 4.90 ms | 2,600 K |
+| [Staged](results/3D/metrics.json) | 1.111% | 2.279% | 0.75 ms | 1.25 ms | 5.00 ms | 2,080 K |
+| COMSOL comparison | — | — | 0.45–0.50 ms | 1.35 ms | 4.80 ms | ~1,099 K |
+
+![3D comparison](results/3D/comparison.png)
+
+Terminal error and spatial agreement are separate. For example, the staged run still carries 27.49 A at 4.7 ms when the reference carries 2.12 A. Its maximum voltage discrepancy is 27.48 V at that point. The late current decay, early entry into the splitter stack and slower cooling are remaining model errors. Refining the plate tips and testing heat losses and force projection on another case would help isolate them.
+
+### Performance of the selected 3D run
+
+The six staged intervals took 2,278 seconds in total on this shared computer, measured by adding their individual elapsed times. This excludes the other trials, compiling, animation and packaging. The [stage table](results/3D/performance.csv) records the counters. The first two entries come from the progress log at the saved branch points. The remaining entries use stage timing files. Timings depend strongly on the number of simultaneous jobs.
+
+| Quantity | Recorded result |
+| --- | ---: |
+| Accepted steps | 38,298 |
+| Rejected trials | 4 |
+| Electrical work including rescaling | 891 s |
+| Magnetic work | 218 s |
+| Pressure solution | 587 s |
+| Remaining work including gas transport and output | 582 s |
+| Electric numeric factorizations | 2,078 |
+| Magnetic numeric factorizations | 8 |
+
+Only two magnetic factorizations were needed from 2 to 10 ms, one at each restart. Electrical conductivity still changes as the channel cools. There were 587 electric numeric factorizations over those 20,995 steps. Once conductivity is unchanged on the stopped mesh, circuit rescaling can avoid both spatial solves. The maximum relative total gas mass drift in the selected run was below 4.4 × 10⁻¹⁴.

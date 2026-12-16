@@ -1,0 +1,8 @@
+{
+  "frames_read": 96,
+  "cells_per_frame": 25872,
+  "points_per_frame": 15442,
+  "max_peak_error_K": 0.0008962260690168478,
+  "max_relative_power_error_vtk": 1.0622183754676232e-06,
+  "waveform_pass": true
+}
