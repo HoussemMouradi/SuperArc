@@ -136,3 +136,9 @@ The force discretization is a numerical modeling choice. The three tested profil
 The corresponding projected fraction is one minus the direct fraction. A projected force distributes the load to free velocity nodes and diverts the constrained portion to the wall. It can materially change when the arc leaves the moving arm. A held electric field is also a numerical approximation. Record the command line, frame spacing, compiler and hardware when comparing repeats.
 
 The volume workflow saves 96 unique frames. The 50, 100 and 200 µs intervals match the reference sampling. The extra digits in the 0.6 ms boundary preserve the floating-point timestamp of the original branch checkpoint.
+
+### Replaying the original stage builds
+
+The development run used GCC 14.2.0 on a Xeon Platinum 8573C. Standard runs compile the working tree. To use the exact historical source at each stage from a full Git clone, run `REPLAY=1 ./run-3d.sh runs/replay staged`. The script extracts only the Makefile and source under the output directory. It leaves the checkout unchanged.
+
+The 0.25 ms checkpoint came from f2d3e40. Then 16c17bf added pressure and factor-address caching. The last build, 9ba799a, exposed the lateral heat exchange option in 2D. That build was used after 5 ms for the baseline and staged profiles, and after 2 ms for the direct profile. Even algebraically equivalent code can change floating-point rounding and the step controller. A repeat of the opening using the last build took 4,946 steps instead of 4,945. The maximum difference at the six saved times was 0.00118 V. The archived VTK series and traces retain the actual results used for scoring.
