@@ -33,7 +33,7 @@ struct Flow {
     vector<Gas> state, next;
     vector<Air::Row> properties;
     Gas side, trial;
-    double sideVolume = 0, opening = .25, direct, pressureTime = 0;
+    double sideVolume = 0, opening = .25, sideLength = 0, direct, pressureTime = 0;
     Array heat, p, storage, invDiag, delta, r, d, Ad, outgoing, advH, sideFlux, nodeVolume;
     vector<V> source, grad, advU, star, load;
     vector<bool> fixed;
@@ -228,6 +228,10 @@ struct Flow {
             sideFlux[i] = flux;
             dm += flux;
             double energy = flux * (u >= 0 ? a.air.h : side.air.h);
+            // The unresolved thermal gradient spans an effective mixing length.
+            if (sideLength > 0)
+                energy += 2 * m.tri[i].area * (a.air.k + side.air.k) * .5 * (a.air.T - side.air.T) /
+                          sideLength;
             dh += energy;
             heat[i] -= energy;
             V lost = a.velocity * std::max(0., flux);

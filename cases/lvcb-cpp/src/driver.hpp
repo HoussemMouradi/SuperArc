@@ -4,7 +4,7 @@ namespace arc {
 template <class E> int run(int argc, char **argv) try {
     constexpr bool volume = E::volumeMesh;
     double start = seconds(), stop = .01, write = 5e-5, maxDt = volume ? 4.e-7 : 3.e-7,
-           interval = volume ? 3e-7 : 2e-7, direct = volume ? .6 : 0, opening = .25;
+           interval = volume ? 3e-7 : 2e-7, direct = volume ? .6 : 0, opening = .25, sideLength = 0;
     Path input = "inputs", out, restart;
     for (int k = 1; k < argc; k += 2) {
         std::string key = argv[k];
@@ -28,16 +28,19 @@ template <class E> int run(int argc, char **argv) try {
             direct = std::stod(v);
         else if (key == "--opening" && !volume)
             opening = std::stod(v);
+        else if (key == "--side-length" && !volume)
+            sideLength = std::stod(v);
         else
             throw std::runtime_error("unknown option " + key);
     }
     check(!out.empty() && stop > 0 && write >= 1e-12 && maxDt > 0 && interval >= 0 && direct >= 0 &&
-              direct <= 1 && opening >= 0 && opening <= 1,
+              direct <= 1 && opening >= 0 && opening <= 1 && sideLength >= 0,
           "specify --out NEW_PATH with valid options");
     Mesh m(input, volume);
     Flow g(m, input);
     g.direct = direct;
     g.opening = opening;
+    g.sideLength = sideLength;
     Snapshot s;
     auto hash = s.fingerprint(input, volume);
     if (!restart.empty())
