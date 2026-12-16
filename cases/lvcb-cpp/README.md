@@ -4,6 +4,17 @@ This directory contains two independent switching-arc executables. Both use a sh
 
 This is a reconstruction of the lost local work. The exact former sources and mesh were unavailable. [SOLVER.md](SOLVER.md) explains the equations, the approximations, the main loop and the responsibility of each source file.
 
+## Inspect the completed runs
+
+[Download the offline comparison](https://raw.githubusercontent.com/HoussemMouradi/SuperArc/main/cases/lvcb-cpp/results/compare.html) and open the saved HTML file in a browser with H.264 support. Both field animations and the reference curves are embedded. Use the slider, arrows, play control or either chart to move through the same physical times in both models.
+
+| Selected case | Current error | Voltage error | Limit for each | Results |
+| --- | ---: | ---: | ---: | --- |
+| Planar | 3.091% | 2.900% | 7% | [Movie](results/2D/planar.mp4) · [PDF](results/2D/comparison.pdf) · [ParaView](https://github.com/HoussemMouradi/SuperArc/tree/standalone-results/2D) |
+| Volume | 1.111% | 2.279% | 3% | [Movie](results/3D/volume.mp4) · [PDF](results/3D/comparison.pdf) · [ParaView](https://github.com/HoussemMouradi/SuperArc/tree/standalone-results/3D) |
+
+The scores compare signed current and voltage over 0–10 ms. Both runs transfer late and overpredict the final peak temperature. The detailed event checks below matter for interpreting these numbers.
+
 ## Build and check
 
 Run these commands from the repository root. Python 3.11 or newer with NumPy runs the comparison tests. The remaining packages support visualization and optional input regeneration.
@@ -112,6 +123,9 @@ git clone --depth 1 --single-branch -b standalone-results https://github.com/Hou
 (cd runs/download && sha256sum -c SHA256SUMS)
 for file in runs/download/2D/*.zip; do unzip -q "$file" -d runs/inspect; done
 python3 tools/verify.py runs/inspect/2D
+for file in runs/download/3D/*.zip; do unzip -q "$file" -d runs/inspect; done
+python3 tools/verify.py runs/inspect/3D
+python3 tools/report.py runs/inspect runs/compare.html
 ```
 
 The verifier reconstructs the scores and checks the stored matched rows, timestamps, positive cell Jacobians, integration volume, gas mask, peak temperature and terminal power in each field frame.

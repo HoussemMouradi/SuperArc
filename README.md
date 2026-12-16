@@ -1,5 +1,9 @@
 # SuperArc
 
+**[Standalone C++ solvers, validation and animations](cases/lvcb-cpp)** · [ParaView downloads](https://github.com/HoussemMouradi/SuperArc/tree/standalone-results)
+
+## Original OpenFOAM case
+
 Planar model of a switching arc in a low-voltage circuit breaker. The contact is already open. OpenFOAM integrates the compressible flow and the energy equation, Elmer integrates current continuity in the gas and the metal, and preCICE exchanges temperature, Joule heating and the Lorentz force. An R–L–source circuit closes the current.
 
 The geometry below is a parametric chamber: runners, an open contact gap, and a stack of splitter plates.
