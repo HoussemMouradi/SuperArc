@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuperArc | Switching arc comparison</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#08111e;color:#ecf4ff;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1450px;padding:16px 3% 48px;margin:auto}
+header,.controls,.legend,.score{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(22px,3vw,35px);letter-spacing:-.04em;margin:0}h2{font-size:17px;margin:0}
+b{color:#ffba67}p,small,footer{color:#a5bdcf}p{margin:.3em 0 .85em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+article,.controls{border:1px solid #233b55;background:#0b1423;border-radius:12px;overflow:hidden}
+article{padding:14px 16px}.controls{padding:12px 16px;position:sticky;top:0;z-index:1}
+button{background:#1c324b;color:#e7f0f7;border:0;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer}
+button:hover{background:#365574}
+#play{background:#59ded4;color:#092634;min-width:72px;font-weight:700}
+#time{font-size:21px;font-weight:700;width:102px;white-space:nowrap}
+input{flex:1;min-width:140px;accent-color:#54d9d4;cursor:pointer}
+.legend{font-weight:650}.d2{color:#55dfdc}.d3{color:#ffb660}.ref{color:#e8f3ff}
+svg{display:block;width:100%;cursor:crosshair}svg text{font-size:12px;fill:#adbed2}
+.score{justify-content:space-between;font-size:14px}.score strong{font-size:17px}
+.crop{width:100%;aspect-ratio:1.36;overflow:hidden;margin-top:8px}
+video{width:151%;max-width:none;display:block;transform:translateY(-12%)}
+.fig{color:#a6bdd2;font-size:13px;margin-top:4px}
+details{padding-top:16px}summary{cursor:pointer;font-weight:bold}
+footer{margin-top:18px;font-size:14px}
+@media(max-width:850px){.pair{grid-template-columns:1fr}.controls{gap:7px;padding:9px}.legend{font-size:13px}#time{font-size:17px;width:82px}button{padding:6px 9px}}
+</style>
+<main>
+<header><h1>SuperArc <span style="color:#65829d">/</span> Switching arc</h1>
+<div class="legend"><span class="ref">– – COMSOL</span><span class="d2">● 2D</span><span class="d3">● 3D</span></div></header>
+<p>Compare the current, voltage and gas fields at 96 saved reference times. Select a point on either graph or use the time slider.</p>
+<section class="controls"><button id="play">Play</button><button id="prev" aria-label="Previous sample">‹</button>
+<input id="slider" type="range" min="0" max="95" value="29" aria-label="Reference sample">
+<button id="next" aria-label="Next sample">›</button><output id="time"></output></section>
+<div class="pair">
+<article><h2>Terminal current (A)</h2><svg id="current" viewBox="0 0 540 138"></svg><div class="score" id="amps"></div></article>
+<article><h2>Terminal voltage (V)</h2><svg id="voltage" viewBox="0 0 540 138"></svg><div class="score" id="volts"></div></article>
+</div>
+<div class="pair">
+<article><div class="score"><strong class="d2">Planar model</strong><span id="peak0"></span></div>
+<div class="crop"><video muted playsinline preload="auto" id="movie0" src="data:video/mp4;base64,__VIDEO0__"></video></div>
+<div class="score" id="split0"></div><div class="fig" id="error0"></div></article>
+<article><div class="score"><strong class="d3">Volume model</strong><span id="peak1"></span></div>
+<div class="crop"><video muted playsinline preload="auto" id="movie1" src="data:video/mp4;base64,__VIDEO1__"></video></div>
+<div class="score" id="split1"></div><div class="fig" id="error1"></div></article>
+</div>
+<footer>Playback advances one reference sample per frame. The physical interval changes from 50 to 100 to 200 µs. The 3D cutaway shows one symmetric half and hides gas below 3,000 K. Color scales remain fixed.</footer>
+<details><summary>How to interpret this comparison</summary>
+<p>The normalized RMS error uses the signed differences at the reference times and the peak absolute value of each reference waveform. Both current and voltage must pass individually. Limits are 7% for the planar calculation and 3% for the volume calculation.</p>
+<p>The transfer and splitting readouts show the lower runner and weakest splitter as a fraction of terminal current. These fractions are shown only above 1 A. The reference transfer window is about 0.45–0.50 ms. The nine-plate reference crossing is at 1.35 ms. Reference interruption is at 4.8 ms. The terminal tests can pass even with differences in event timing and cooling.</p>
+<p>Both numerical models were calibrated on this case. The planar approximation includes a side reservoir. The selected 3D calculation varies the force projection by stage. These results do not establish performance in other geometries.</p>
+</details>
+</main>
+<script>
+const model=__DATA__, metrics=__SCORES__;
+const el=id=>document.getElementById(id), times=model[0].time_s;
+const colors=['#e8f3ff','#55dfdc','#ffb660'];
+let active=29,timer=null;
+function chart(id,key,label,low,high,ticks){
+ const svg=el(id), x=t=>44+478*t/.01,y=q=>9+103*(high-q)/(high-low);
+ const series=[model[0]['comsol_'+key],...model.map(a=>a['cpp_'+key])];
+ let art=ticks.map(q=>`<path stroke="#263e53" d="M44 ${y(q)} H522"/><text text-anchor="end" x="38" y="${y(q)+4}">${q}</text>`).join('');
+ for(let n=0;n<=10;n+=2)art+=`<text text-anchor="middle" x="${x(n/1000)}" y="131">${n} ms</text>`;
+ for(const j of [1,2,0])art+=`<polyline points="${series[j].map((q,i)=>x(times[i])+','+y(q)).join(' ')}" fill="none" stroke="${colors[j]}" stroke-width="2" stroke-dasharray="${j?'none':'4 4'}"/>`;
+ svg.innerHTML=art+'<g></g>';
+ svg.onclick=event=>{
+  const t=((event.clientX-svg.getBoundingClientRect().left)*540/svg.clientWidth-44)*.01/478;
+  pick(times.reduce((best,v,i)=>Math.abs(t-v)<Math.abs(t-times[best])?i:best,0));
+ };
+ return i=>{
+  const xx=x(times[i]);
+  svg.querySelector('g').innerHTML=`<path stroke="#b1cbdf" d="M${xx} 3V115"/>`+series.map((q,k)=>`<circle cx="${xx}" cy="${y(q[i])}" r="3.4" fill="${colors[k]}"/>`).join('');
+  el(label).innerHTML=series.map((q,k)=>`<span style="color:${colors[k]}">${['COMSOL','2D','3D'][k]} &nbsp; ${q[i].toFixed(2)}</span>`).join('');
+ };
+}
+const drawI=chart('current','current_A','amps',-70,1510,[0,500,1000,1500]);
+const drawV=chart('voltage','voltage_V','volts',-330,150,[-300,-200,-100,0,100]);
+function display(i){
+ active=i;el('slider').value=i;el('time').textContent=(times[i]*1000).toFixed(3)+' ms';
+ drawI(i);drawV(i);
+ model.forEach((a,n)=>{
+  const m=metrics[n],video=el('movie'+n),I=a.cpp_current_A[i];
+  if(video.readyState>=1)video.currentTime=(a.frames[i]+.35)/10;
+  el('peak'+n).textContent='Peak   '+Math.round(a.peak_K[i]).toLocaleString('en-US')+' K';
+  const fraction=q=>I>1?(100*q/I).toFixed(1)+'%':'—';
+  el('split'+n).innerHTML='<span>Lower runner  '+fraction(-a.lower_A[i])+'</span><span>Weakest plate  '+fraction(a.weakest_plate_A[i])+'</span>';
+  el('error'+n).textContent='Full-run NRMSE   ·   Current '+m.current_A.nrmse_pct.toFixed(3)+'%   ·   Voltage '+m.voltage_V.nrmse_pct.toFixed(3)+'%';
+ });
+}
+function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
+function pick(i){stop();display(Math.max(0,Math.min(95,i)))}
+el('slider').oninput=e=>pick(+e.target.value);
+el('next').onclick=()=>pick(active+1);el('prev').onclick=()=>pick(active-1);
+el('play').onclick=()=>{if(timer){stop();return}if(active===95)display(0);el('play').textContent='Pause';timer=setInterval(()=>{if(active===95)stop();else display(active+1)},160)};
+for(let n of [0,1])el('movie'+n).onloadedmetadata=()=>display(active);
+display(active);
+</script>
+</html>
