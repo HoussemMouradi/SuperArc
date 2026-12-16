@@ -1,11 +1,16 @@
 #pragma once
 #include "model.hpp"
 #include <set>
+#ifdef __AVX512F__
+#include <immintrin.h>
+#endif
 namespace arc {
 // Upper triangular block Cholesky. One block represents a complete column
 // through depth. Factorization visits the filled graph once per pivot.
 template <int B> struct ColumnFactor {
-    using Block = std::array<double, B * B>;
+    // Pad seven layers to a full vector. The last lane is always zero.
+    static constexpr int stride = B == 7 ? 8 : B;
+    struct alignas(stride * sizeof(double)) Block : std::array<double, B * stride> {};
     vector<int> order, rank, offset, neighbor;
     vector<Block> A;
     vector<int> slot;
@@ -58,40 +63,57 @@ template <int B> struct ColumnFactor {
         }
         auto p =
             std::lower_bound(neighbor.begin() + offset[a], neighbor.begin() + offset[a + 1], b);
-        return A[p - neighbor.begin()][B * r + s];
+        return A[p - neighbor.begin()][stride * r + s];
     }
     static void update(Block &dst, const Block &a, const Block &b) {
-        // dst -= transpose(a) * b
+        // dst -= transpose(a) * b. Hold the whole result in registers.
+#ifdef __AVX512F__
+        if constexpr (B == 7) {
+            __m512d v[7];
+            for (int i = 0; i < 7; i++)
+                v[i] = _mm512_load_pd(&dst[8 * i]);
+            for (int k = 0; k < 7; k++) {
+                auto row = _mm512_load_pd(&b[8 * k]);
+                for (int i = 0; i < 7; i++)
+                    v[i] = _mm512_fnmadd_pd(_mm512_set1_pd(a[8 * k + i]), row, v[i]);
+            }
+            for (int i = 0; i < 7; i++)
+                _mm512_store_pd(&dst[i * 8], v[i]);
+            return;
+        }
+#endif
+        Block tmp = dst;
         for (int k = 0; k < B; k++)
             for (int i = 0; i < B; i++) {
-                const double x = a[k * B + i];
-                for (int j = 0; j < B; j++)
-                    dst[i * B + j] -= x * b[k * B + j];
+                const double x = a[k * stride + i];
+                for (int j = 0; j < stride; j++)
+                    tmp[i * stride + j] -= x * b[k * stride + j];
             }
+        dst = tmp;
     }
     void factor() {
         for (int i = 0; i < columns; ++i) {
             int p = offset[i], end = offset[i + 1];
             auto &d = A[p];
             for (int k = 0; k < B; k++) {
-                double &v = d[k * B + k];
+                double &v = d[k * stride + k];
                 check(v > 0, "indefinite factor");
                 v = 1 / std::sqrt(v);
                 for (int j = k + 1; j < B; j++)
-                    d[k * B + j] *= v;
+                    d[k * stride + j] *= v;
                 for (int j = k + 1; j < B; j++)
                     for (int h = j; h < B; h++)
-                        d[j * B + h] -= d[k * B + j] * d[k * B + h];
+                        d[j * stride + h] -= d[k * stride + j] * d[k * stride + h];
             }
             for (int q = p + 1; q < end; q++) {
                 auto &v = A[q];
                 slot[neighbor[q]] = q;
                 for (int k = 0; k < B; k++) {
-                    for (int j = 0; j < B; j++)
-                        v[k * B + j] *= d[k * B + k];
+                    for (int j = 0; j < stride; j++)
+                        v[k * stride + j] *= d[k * stride + k];
                     for (int j = k + 1; j < B; j++)
-                        for (int h = 0; h < B; h++)
-                            v[j * B + h] -= d[k * B + j] * v[k * B + h];
+                        for (int h = 0; h < stride; h++)
+                            v[j * stride + h] -= d[k * stride + j] * v[k * stride + h];
                 }
             }
             for (int q = p + 1; q < end; q++) {
@@ -105,38 +127,62 @@ template <int B> struct ColumnFactor {
         }
     }
     void apply(const Array &b, Array &x) const {
-        Array y(b.size());
+        Array y(columns * stride);
         for (int i = 0; i < columns; i++)
             for (int j = 0; j < B; j++)
-                y[B * i + j] = b[order[i] + j * columns];
+                y[stride * i + j] = b[order[i] + j * columns];
         for (int i = 0; i < columns; i++) {
-            double *z = y.data() + i * B;
+            double *z = y.data() + i * stride;
             const auto &d = A[offset[i]];
             for (int k = 0; k < B; k++) {
-                z[k] *= d[k * B + k];
+                z[k] *= d[k * stride + k];
                 for (int j = k + 1; j < B; j++)
-                    z[j] -= d[k * B + j] * z[k];
+                    z[j] -= d[k * stride + j] * z[k];
             }
             for (int q = offset[i] + 1; q < offset[i + 1]; q++) {
-                double *w = y.data() + neighbor[q] * B;
+                double *w = y.data() + neighbor[q] * stride;
+#ifdef __AVX512F__
+                if constexpr (B == 7) {
+                    auto row = _mm512_loadu_pd(w);
+                    for (int k = 0; k < 7; k++)
+                        row = _mm512_fnmadd_pd(_mm512_set1_pd(z[k]), _mm512_load_pd(&A[q][8 * k]),
+                                               row);
+                    _mm512_storeu_pd(w, row);
+                    continue;
+                }
+#endif
                 for (int k = 0; k < B; k++)
-                    for (int j = 0; j < B; j++)
-                        w[j] -= A[q][k * B + j] * z[k];
+                    for (int j = 0; j < stride; j++)
+                        w[j] -= A[q][k * stride + j] * z[k];
             }
         }
         for (int i = columns - 1; i >= 0; --i) {
-            double *z = y.data() + i * B;
+            double *z = y.data() + i * stride;
             const auto &d = A[offset[i]];
-            for (int q = offset[i] + 1; q < offset[i + 1]; q++) {
-                const double *w = y.data() + neighbor[q] * B;
-                for (int k = 0; k < B; k++)
-                    for (int j = 0; j < B; j++)
-                        z[k] -= A[q][k * B + j] * w[j];
-            }
+#ifdef __AVX512F__
+            if constexpr (B == 7) {
+                __m512d sums[7];
+                for (auto &s : sums)
+                    s = _mm512_setzero_pd();
+                for (int q = offset[i] + 1; q < offset[i + 1]; q++) {
+                    auto w = _mm512_loadu_pd(y.data() + neighbor[q] * stride);
+                    for (int k = 0; k < 7; k++)
+                        sums[k] = _mm512_fmadd_pd(_mm512_load_pd(&A[q][8 * k]), w, sums[k]);
+                }
+                for (int k = 0; k < 7; k++)
+                    z[k] -= _mm512_reduce_add_pd(sums[k]);
+            } else
+#endif
+                for (int q = offset[i] + 1; q < offset[i + 1]; q++) {
+                    const double *w = y.data() + neighbor[q] * stride;
+                    for (int k = 0; k < B; k++)
+                        for (int j = 0; j < B; j++)
+                            z[k] -= A[q][k * stride + j] * w[j];
+                }
             for (int k = B - 1; k >= 0; --k) {
                 for (int j = k + 1; j < B; j++)
-                    z[k] -= d[k * B + j] * z[j];
-                z[k] *= d[k * B + k];
+                    z[k] -= d[k * stride + j] * z[j];
+                z[k] *= d[k * stride + k];
                 x[order[i] + k * columns] = z[k];
             }
         }
@@ -221,7 +267,7 @@ struct Sparse {
     static double inner(const Array &a, const Array &b) {
         return std::inner_product(a.begin(), a.end(), b.begin(), 0.);
     }
-    Array solve(const Array &b, bool exact = false) {
+    Array solve(const Array &b, bool exact = false, double tol = 1.e-7) {
         Array x(n);
         if (!factors || exact) {
             if (!factors)
@@ -248,7 +294,7 @@ struct Sparse {
                 x[i] += a * p[i];
                 r[i] -= a * q[i];
             }
-            if (inner(r, r) <= 1.e-20 * norm)
+            if (inner(r, r) <= tol * tol * norm)
                 return x;
             old = rz;
         }

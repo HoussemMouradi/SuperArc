@@ -98,7 +98,7 @@ struct Planar final : Fields {
                     e.value = 0;
         if (changed && m.angle >= .36)
             magnetic.factor();
-        Array psi = magnetic.solve(rhs, m.angle >= .36);
+        Array psi = magnetic.solve(rhs, m.angle >= .36, 1e-6);
         for (int i = 0; i < n; i++) {
             auto v = m.tri[i].v;
             B[i] = {0, 4 * pi * 1.e-7 * relativeMu(i) * (psi[v[0]] + psi[v[1]] + psi[v[2]]) / 3, 0};

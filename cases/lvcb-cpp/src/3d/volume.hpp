@@ -146,7 +146,7 @@ struct Volume final : Fields {
         }
         if (m.angle != magneticAngle && m.angle >= .36)
             magnetic.factor();
-        Array psi = magnetic.solve(rhs, m.angle >= .36);
+        Array psi = magnetic.solve(rhs, m.angle >= .36, 1e-6);
         for (int i = 0; i < n; i++) {
             auto &t = m.tri[i % nt];
             auto &w = wedges[i];
