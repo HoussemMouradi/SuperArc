@@ -1,0 +1,7 @@
+numpy>=1.26
+matplotlib>=3.8
+vtk>=9.3
+# Optional mesh generator
+scipy>=1.11
+shapely>=2
+triangle>=20230923

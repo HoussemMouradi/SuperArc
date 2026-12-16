@@ -1,7 +1,92 @@
-# Standalone SuperArc reconstruction
+# SuperArc standalone C++
 
-This is a fresh reconstruction of the planar and half-volume switching arc solvers. Development checkpoints are saved on the standalone-recovery branch. No output from the previous local commit 952b26e is assumed available.
+This directory contains two independent switching-arc executables. Both use a shared gas, circuit and sparse linear algebra library built from these sources. Only a C++17 compiler and Make are needed for the simulations. No COMSOL, OpenFOAM, Elmer or preCICE process is used.
 
-The target for 96 signed samples from 0 to 10 ms is a peak-normalized RMS error at most 7% for each planar waveform and 3% for each volume waveform. The reference enters only the offline comparison.
+This is a reconstruction of the lost local work. The exact former sources and mesh were unavailable. [SOLVER.md](SOLVER.md) explains the equations, the approximations, the main loop and the responsibility of each source file.
 
-The air material table was regenerated using the November 2 SuperArc refined release's comsol_materials.py. See inputs/material-provenance.json for source identifiers, interpolation and extrapolation.
+## Build and check
+
+Run these commands from the repository root. Python 3.11 or newer with NumPy runs the comparison tests. The remaining packages support visualization and optional input regeneration.
+
+```sh
+cd cases/lvcb-cpp
+make -j2
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements.txt
+make test
+```
+
+The tests cover property inversion and bounds, changing sparse operators, circuit closure, both initial electrical solves, positive mesh areas, the geometric conservation law, mass, momentum, enthalpy, restart continuity, checkpoint rejection and signed benchmark scoring. The default compiler flags target the current CPU. For a portable build set `CXXFLAGS="-O3 -std=c++17 -Wall -Wextra -Wpedantic"` and use `make -B`.
+
+## Run
+
+Use fresh output paths. These short cases start the real solvers and exercise the file writers.
+
+```sh
+build/arc2d --out runs/tiny-2d --end 1e-8 --write 5e-9
+build/arc3d --out runs/tiny-3d --end 1e-8 --write 5e-9
+```
+
+The full planar workflow includes two restart stages, a combined ParaView time series and the signed comparison. The optional plot and movie steps use Matplotlib, VTK and the system FFmpeg executable with libx264.
+
+```sh
+./run-2d.sh runs/planar
+python3 tools/plot.py runs/planar/2D
+python3 tools/render.py 2 runs/planar/2D runs/planar/2D/planar.mp4
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--inputs DIR` | Directory containing air.csv and planar.dat, plus layers.dat for 3D. Defaults to inputs. |
+| `--out DIR` | Required new directory. Existing output is preserved. |
+| `--restart FILE` | Load the last saved frame of an earlier stage. Reapply its input paths and desired closure settings. |
+| `--end S` | Absolute stop time in seconds. Default 0.01. |
+| `--write S` | Time between field snapshots in seconds, starting at the stage origin. Default 50 µs. |
+| `--max-dt S` | Upper bound in seconds. Motion also imposes a 150 ns ceiling. |
+| `--field-step S` | Frequency control for spatial field solves. Zero requests every accepted step. |
+| `--cell-force F` | Direct fraction of the force discretization, between 0 and 1. The rest is projected through velocity nodes. |
+| `--opening F` | Fraction of the planar side area available for acoustic mass exchange. |
+| `--side-length M` | Effective lateral conduction distance in metres in the planar case. Zero disables the lateral conductive term. |
+
+The scripts pin the selected parameters. Bare executable defaults support sensitivity tests and may differ from the reported settings. A full run is CPU intensive, particularly the first few hundred microseconds in 3D. Each solver process is single threaded. The terminal shows simulated time in µs, accepted steps, A, V, peak K, proposed next step in seconds, elapsed seconds, electric, magnetic and pressure timings, factor counts and rejected trials.
+
+## Inspect results
+
+Open `ParaView/arc.vtk.series` in ParaView and apply the legacy VTK reader. Use **Surface** and select the cell data array **T_K**. Threshold **material** to 1 for gas only. A **Slice** normal to y near the symmetry plane reveals the moving arc. Use **Reflect** about y = 0 for the other half if needed, respecting the parity of vector components. Rescale the temperature range to 293–21,000 K and play the time series. The movie displays one frame per saved state, so use the timestamp for physical time.
+
+The binary legacy files contain triangles or six-node wedges. Coordinates are metres. Each frame has 11 cell arrays. Zero temperature, density and pressure in solids indicate unavailable gas quantities.
+
+| Arrays | Units or interpretation |
+| --- | --- |
+| material | 1 gas, 2 lower, 3 upper, 4 moving arm, 5 stem, 6 cap, 10–18 plates |
+| T_K, pressure_Pa, density_kg_m3 | K, absolute Pa, kg/m³ |
+| sigma_S_m, potential_V, joule_W_m3 | S/m, V, W/m³ before the gas source threshold |
+| U_m_s, J_A_m2, B_T, Lorentz_N_m3 | Velocity, current density, magnetic flux density and raw force density |
+
+The C++ output directory holds one trace row per accepted step, the initial state, field files, the current restart record and completion timings. The combined bundle retains one shared row at each restart boundary. Stage counters reset on restart. Total mass and energy include the reservoir in 2D and symmetry weighting in 3D. Wall force diagnostics are over the simulated domain. Plate current is the volume integral of the x current density divided by 1 mm and scaled by symmetry. It approximates through-current, including the effect of current entering through plate tips.
+
+## Validation rules
+
+The reference has 41 samples from 0 to 2 ms every 50 µs, 30 more to 5 ms every 100 µs and 25 more to 10 ms every 200 µs. [compare.py](tools/compare.py) interpolates the signed simulated values to those times. It rejects missing start or end times and discontinuous restart chains. Each waveform has its own error
+
+$$
+100\,\frac{\sqrt{\sum_{i=1}^{96}(x_i-r_i)^2/96}}{\max_i |r_i|}.
+$$
+
+Both errors must be at most 7% for the planar model and 3% for the volume model. No time shift, scale fit, absolute-value transformation or sample exclusion is used. Late negative voltage contributes heavily to the normalization. Inspect the early error plots and event timing as well as the global score.
+
+The first sampled lower-runner transfer uses minus the lower current at least 95% of positive terminal current. Splitting requires all nine signed plate currents to reach 90%. Both require terminal current above 1 A. Interruption uses the first sample from which magnitude stays below 0.1 A through 10 ms. A first crossing can be temporary. The reference comparison points from the preceding analysis were transfer around 0.45–0.50 ms, splitting by 1.35 ms and interruption at 4.8 ms. The terminal CSV independently supports the interruption check. The transfer and splitting targets come from the earlier field analysis.
+
+## Inputs and provenance
+
+The two solvers read only the input files. [mesh.py](tools/mesh.py) can regenerate the triangulation with `python3 tools/mesh.py --size 2.15 --out runs/mesh`. Use the checked-in mesh for reproducibility across geometry library versions. The air table is sampled from the equilibrium-air interpolation data in the original model. See [material-provenance.json](inputs/material-provenance.json) and [the theory guide](SOLVER.md).
+
+To reproduce the offline benchmark, obtain the solved model linked in the guide. The extractor checks its SHA-256 before reading any solution blocks.
+
+```sh
+python3 tools/reference.py /path/to/low_voltage_circuit_breaker.mph --out runs/recovered.csv
+cmp reference/comsol.csv runs/recovered.csv
+```
+
+The archive decoder reads the terminal variables directly, retains the first copy of each remesh sample and checks continuity. The independent residual of the reference circuit stays below 0.001 V. The reference peak temperature is a diagnostic estimate based on candidate nodal values near a unit-valued auxiliary field. It is excluded from the pass calculation. The original MPH is not redistributed.
