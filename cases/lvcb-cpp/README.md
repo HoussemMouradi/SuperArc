@@ -90,3 +90,11 @@ cmp reference/comsol.csv runs/recovered.csv
 ```
 
 The archive decoder reads the terminal variables directly, retains the first copy of each remesh sample and checks continuity. The independent residual of the reference circuit stays below 0.001 V. The reference peak temperature is a diagnostic estimate based on candidate nodal values near a unit-valued auxiliary field. It is excluded from the pass calculation. The original MPH is not redistributed.
+
+## Planar results
+
+The [selected planar run](results/2D/metrics.json) has 3.091% current error and 2.900% voltage error over all 96 samples. Its 41,774 accepted steps include 121 saved states across two stages. The [sampled comparison](results/2D/matched.csv) and [printable plots](results/2D/comparison.pdf) include the discrepant events.
+
+![Planar terminal and event comparison](results/2D/comparison.png)
+
+The selected closure uses 6 mm effective gas thickness, 29% open area, 0.7 mm thermal mixing length and projected nodal forcing. The opening and length were varied using this benchmark. An earlier 32% opening with a 1 mm length gave 3.349% and 3.578% errors. Both pass the terminal limits. The selected case reaches sustained interruption at 4.8 ms. Its lower-runner transfer at 1.3 ms and the first nine-plate crossing at 2.1 ms are late. The 10 ms peak is 1,623 K versus the estimated 1,099 K reference. Local field accuracy remains unverified.
