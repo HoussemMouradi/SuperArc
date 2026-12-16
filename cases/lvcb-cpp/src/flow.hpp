@@ -20,6 +20,15 @@ struct Flow {
     Mesh &m;
     Air air;
     vector<Face> faces;
+    // Only carry the internal faces and scalar weights through the CG loop.
+    struct PressureLink {
+        int i, j;
+        double weight;
+    };
+    vector<PressureLink> laplacian;
+    Array mass;
+    vector<V> centers;
+    bool stopped = false;
     vector<int> cells;
     vector<Gas> state, next;
     vector<Air::Row> properties;
@@ -81,6 +90,11 @@ struct Flow {
                     faces.push_back({i, -1, -2});
             }
         }
+        for (const auto &f : faces)
+            if (f.j >= 0)
+                laplacian.push_back({f.i, f.j, 0});
+        mass.resize(n);
+        centers.resize(n);
         side.air = air.fromT(ambient);
         side.mass = side.air.rho * sideVolume;
         sync();
@@ -89,10 +103,19 @@ struct Flow {
     void sync() {
         for (int i : cells) {
             properties[i] = state[i].air;
+            mass[i] = state[i].mass;
             p[i] = p0 * state[i].mass / (properties[i].rho * m.volume(i));
         }
     }
     void geometry(double dt) {
+        // The first stationary step clears the final nonzero mesh flux.
+        if (stopped)
+            return;
+        stopped = m.angle >= .36 &&
+                  std::all_of(m.points.begin(), m.points.end(),
+                              [](const Vertex &v) { return v.x.x == v.old.x && v.x.z == v.old.z; });
+        for (int i : cells)
+            centers[i] = m.center(i);
         for (auto &f : faces) {
             int i = f.i, k = i / m.n;
             if (f.edge >= 0) {
@@ -104,8 +127,8 @@ struct Flow {
                 V meanS = (f.S + normal(b.old - a.old) * h) * .5;
                 f.wall = ((b.x - b.old) + (a.x - a.old)) / (2 * dt);
                 f.sweep = dot(meanS, f.wall);
-                V to = f.j < 0 ? (a.x + b.x) * .5 : m.center(f.j);
-                f.distance = dot(f.S, to - m.center(i)) / length(f.S);
+                V to = f.j < 0 ? (a.x + b.x) * .5 : centers[f.j];
+                f.distance = dot(f.S, to - centers[i]) / length(f.S);
             } else {
                 f.S = {0, (f.edge == -1 ? 1. : -1.) * m.tri[i % m.n].area, 0};
                 f.distance = (m.dy(k) + (f.j >= 0 ? m.dy(k + 1) : 0)) * .5;
@@ -222,6 +245,7 @@ struct Flow {
             r[i] = state[i].mass - storage[i] * p[i] - dt * sideFlux[i];
             delta[i] = 0;
         }
+        int link = 0;
         for (auto &f : faces)
             if (f.j >= 0) {
                 int i = f.i, j = f.j;
@@ -231,6 +255,7 @@ struct Flow {
                 f.flux = p[up] * next[up].air.rho / p0 * adv + f.coeff * (p[i] - p[j]);
                 r[i] -= dt * f.flux;
                 r[j] += dt * f.flux;
+                laplacian[link++].weight = dt * f.coeff;
                 invDiag[i] += dt * f.coeff;
                 invDiag[j] += dt * f.coeff;
             }
@@ -245,12 +270,11 @@ struct Flow {
                 throw std::domain_error("pressure iterations");
             for (int i : cells)
                 Ad[i] = storage[i] * d[i];
-            for (auto &f : faces)
-                if (f.j >= 0) {
-                    double v = dt * f.coeff * (d[f.i] - d[f.j]);
-                    Ad[f.i] += v;
-                    Ad[f.j] -= v;
-                }
+            for (const auto &f : laplacian) {
+                double v = f.weight * (d[f.i] - d[f.j]);
+                Ad[f.i] += v;
+                Ad[f.j] -= v;
+            }
             double dd = 0;
             for (int i : cells)
                 dd += Ad[i] * d[i];
@@ -258,7 +282,7 @@ struct Flow {
             for (int i : cells) {
                 delta[i] += alpha * d[i];
                 r[i] -= alpha * Ad[i];
-                error = std::max(error, std::abs(r[i]) / state[i].mass);
+                error = std::max(error, std::abs(r[i]) / mass[i]);
                 total += r[i] * r[i] * invDiag[i];
             }
             if (error < 1.e-8) {

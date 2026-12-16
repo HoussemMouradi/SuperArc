@@ -55,7 +55,11 @@ template <int B> struct ColumnFactor {
         A.resize(neighbor.size());
         slot.resize(columns);
     }
-    double &entry(int i, int j) {
+    struct Address {
+        int block, lane;
+    };
+    vector<Address> locations;
+    Address locate(int i, int j) const {
         int a = rank[i % columns], b = rank[j % columns], r = i / columns, s = j / columns;
         if (a > b || (a == b && r > s)) {
             std::swap(a, b);
@@ -63,7 +67,8 @@ template <int B> struct ColumnFactor {
         }
         auto p =
             std::lower_bound(neighbor.begin() + offset[a], neighbor.begin() + offset[a + 1], b);
-        return A[p - neighbor.begin()][stride * r + s];
+        check(p != neighbor.begin() + offset[a + 1] && *p == b, "missing symbolic entry");
+        return {int(p - neighbor.begin()), stride * r + s};
     }
     static void update(Block &dst, const Block &a, const Block &b) {
         // dst -= transpose(a) * b. Hold the whole result in registers.
@@ -235,10 +240,22 @@ struct Sparse {
     template <int B> void factorWith(ColumnFactor<B> &C) {
         for (auto &v : C.A)
             v.fill(0);
-        for (int i = 0; i < n; i++)
-            C.entry(i, i) = diag[i];
-        for (auto &e : edges)
-            C.entry(e.a, e.b) = e.value;
+        // Map the coalesced links to block lanes just once per topology.
+        if (C.locations.empty()) {
+            for (int i = 0; i < n; i++)
+                C.locations.push_back(C.locate(i, i));
+            for (auto &e : edges)
+                C.locations.push_back(C.locate(e.a, e.b));
+        }
+        auto it = C.locations.begin();
+        auto put = [&](double value) {
+            auto pos = *it++;
+            C.A[pos.block][pos.lane] = value;
+        };
+        for (double x : diag)
+            put(x);
+        for (const auto &e : edges)
+            put(e.value);
         C.factor();
     }
     void factor() {
